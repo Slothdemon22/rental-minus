@@ -1,0 +1,408 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// User model - supports tenants, owners, admins, managers, inspectors
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  role      UserRole @default(TENANT)
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  tenant            Tenant?
+  agency            Agency?
+  propertyManager   PropertyManager?
+  inspector         Inspector?
+  payments          Payment[]
+  maintenanceRequests MaintenanceRequest[]
+  activityLogs      ActivityLog[]
+
+  @@index([email])
+  @@index([role])
+}
+
+enum UserRole {
+  TENANT
+  OWNER
+  ADMIN
+  MANAGER
+  INSPECTOR
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+// Agency model - rental agencies/organizations
+model Agency {
+  id            String        @id @default(uuid())
+  name          String
+  email         String        @unique
+  phone         String?
+  licenseNumber String        @unique
+  description   String?
+  status        AgencyStatus  @default(PENDING)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  userId        String        @unique
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  properties    Property[]
+  propertyManagers PropertyManager[]
+  inspectors    Inspector[]
+  activityLogs  ActivityLog[]
+
+  @@index([status])
+  @@index([email])
+}
+
+enum AgencyStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Tenant model - linked to User
+model Tenant {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  leases            Lease[]
+  maintenanceRequests MaintenanceRequest[]
+}
+
+// Property Manager model
+model PropertyManager {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  properties        Property[]
+  inspections       Inspection[]
+  activityLogs      ActivityLog[]
+
+  @@index([agencyId])
+}
+
+// Inspector model
+model Inspector {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId      String
+  agency        Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  specialization String?
+  certifications String[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  inspections   Inspection[]
+  activityLogs  ActivityLog[]
+
+  @@index([agencyId])
+}
+
+// Property model - multi-tenant via ownerId (agency)
+model Property {
+  id            String        @id @default(uuid())
+  title         String
+  description   String?
+  address       String
+  city          String
+  state         String
+  zipCode       String
+  price         Float
+  bedrooms      Int
+  bathrooms     Float
+  squareFeet    Int?
+  propertyType  String
+  status        PropertyStatus @default(AVAILABLE)
+  yearBuilt     Int?
+  parking       String?
+  petFriendly   Boolean        @default(false)
+  
+  // Multi-tenancy - owner is the agency
+  ownerId       String        // Agency ID
+  agency        Agency        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  
+  // Property Manager
+  managerId     String?
+  manager       PropertyManager? @relation(fields: [managerId], references: [id], onDelete: SetNull)
+  
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  units                 Unit[]
+  leases                Lease[]
+  inspections           Inspection[]
+  maintenanceRequests   MaintenanceRequest[]
+  images                PropertyImage[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([managerId])
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RENTED
+  PENDING
+  INACTIVE
+}
+
+// Property Image model
+model PropertyImage {
+  id          String   @id @default(uuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url         String
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([propertyId])
+}
+
+// Unit model - units within a property
+model Unit {
+  id            String      @id @default(uuid())
+  propertyId    String
+  property      Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitNumber    String
+  bedrooms      Int
+  bathrooms     Float
+  squareFeet    Int?
+  rent          Float
+  status        UnitStatus  @default(AVAILABLE)
+  amenities     String[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  leases        Lease[]
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+enum UnitStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+}
+
+// Lease model
+model Lease {
+  id            String      @id @default(uuid())
+  propertyId    String
+  property      Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId        String?
+  unit          Unit?       @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  // Multi-tenancy
+  ownerId       String      // Agency ID
+  
+  startDate     DateTime
+  endDate       DateTime
+  monthlyRent   Float
+  securityDeposit Float?
+  status        LeaseStatus @default(ACTIVE)
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  payments      Payment[]
+
+  @@index([propertyId])
+  @@index([tenantId])
+  @@index([ownerId])
+  @@index([status])
+}
+
+enum LeaseStatus {
+  ACTIVE
+  EXPIRED
+  TERMINATED
+  PENDING
+}
+
+// Payment model
+model Payment {
+  id            String        @id @default(uuid())
+  leaseId       String
+  lease         Lease         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  tenantId      String
+  tenant        User          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  // Multi-tenancy
+  ownerId       String        // Agency ID
+  
+  amount        Float
+  paymentDate   DateTime
+  dueDate       DateTime
+  paymentType   PaymentType
+  status        PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([leaseId])
+  @@index([tenantId])
+  @@index([ownerId])
+  @@index([status])
+}
+
+enum PaymentType {
+  RENT
+  SECURITY_DEPOSIT
+  UTILITY
+  MAINTENANCE
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  FAILED
+  REFUNDED
+}
+
+// Maintenance Request model
+model MaintenanceRequest {
+  id            String                @id @default(uuid())
+  propertyId    String
+  property      Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenantId      String
+  tenant        Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requestedBy   String                // User ID who requested
+  requester     User                  @relation(fields: [requestedBy], references: [id], onDelete: Cascade)
+  
+  // Multi-tenancy
+  ownerId       String                // Agency ID
+  
+  title         String
+  description   String
+  priority      MaintenancePriority   @default(NORMAL)
+  status        MaintenanceStatus     @default(PENDING)
+  images        String[]
+  notes         String?
+  completedDate DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([propertyId])
+  @@index([tenantId])
+  @@index([ownerId])
+  @@index([status])
+}
+
+enum MaintenancePriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum MaintenanceStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// Inspection model - for property inspections
+model Inspection {
+  id            String            @id @default(uuid())
+  propertyId    String
+  property      Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  inspectorId   String
+  inspector     Inspector         @relation(fields: [inspectorId], references: [id], onDelete: Cascade)
+  managerId     String?
+  manager       PropertyManager?  @relation(fields: [managerId], references: [id], onDelete: SetNull)
+  
+  inspectionType String
+  scheduledDate  DateTime
+  scheduledTime  String?
+  priority        InspectionPriority @default(NORMAL)
+  status          InspectionStatus   @default(PENDING)
+  notes           String?
+  findings        String?
+  reportUrl       String?
+  images          String[]
+  completedDate   DateTime?
+  completedTime   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([propertyId])
+  @@index([inspectorId])
+  @@index([status])
+}
+
+enum InspectionPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum InspectionStatus {
+  PENDING
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  type        String   // e.g., 'property_created', 'inspection_created', 'inspection_completed', 'user_created', etc.
+  description String
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  agencyId    String?
+  agency      Agency?  @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  managerId   String?
+  manager     PropertyManager? @relation(fields: [managerId], references: [id], onDelete: SetNull)
+  inspectorId String?
+  inspector   Inspector? @relation(fields: [inspectorId], references: [id], onDelete: SetNull)
+  metadata    String?  // JSON string for additional data
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([agencyId])
+  @@index([managerId])
+  @@index([inspectorId])
+  @@index([type])
+  @@index([createdAt])
+}

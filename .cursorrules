@@ -1,0 +1,66 @@
+# Project Rules – Multi-Tenant Rental Property Management System
+
+## 1. Project Overview
+You are implementing the **backend functionality** for a multi-tenant rental property management system.  
+The **UI is already complete** — your job is to build the server-side logic only.
+
+The system includes:
+- Users (tenants, owners, admins)
+- Properties
+- Units
+- Leases
+- Payments
+- Maintenance requests
+
+The application should allow multiple landlords to manage their properties independently (multi-tenant).
+
+---
+
+## 2. Architecture Guidelines
+- Backend: **Node.js (TypeScript preferred but not required)**  
+- ORM: **Prisma**
+- Database: **PostgreSQL** (running in a container; connection URL comes from `.env`)
+- Server: **Express.js** or **Next.js API Routes** (your choice)
+- Do NOT focus on perfect architecture; this is **practice-quality**, but still reasonably clean.
+
+---
+
+## 3. Database Rules
+- Use **Prisma schema** to define all tables.
+- Include:
+  - `User`
+  - `Property`
+  - `Unit`
+  - `Lease`
+  - `Payment`
+  - `MaintenanceRequest`
+  - `Tenant` (linked to User)
+- Enforce multi-tenancy via:
+  - `ownerId` fields, or
+  - `organizationId` fields, depending on the model.
+
+- Run `prisma migrate dev` when schema changes.
+
+---
+
+## 4. Coding Rules
+### Required
+- Keep code readable and consistent.
+- Use:
+  - async/await
+  - small helper functions
+  - try/catch for all DB/logic operations
+- Validate input using:
+  - basic checks (e.g., required fields)
+  - NOT deep/extensive validation — remember this is practice-level.
+
+### Optional but recommended
+- Use service-layer functions for DB operations.
+- Group routes logically (`/properties`, `/units`, `/payments`, etc.).
+
+---
+
+## 5. API Rules
+Each entity must support at least:
+
+### Create
