@@ -215,6 +215,7 @@ export default function InspectorDashboard() {
   const navItems = [
     { name: 'Dashboard', id: 'dashboard' as Tab, icon: '📊' },
     { name: 'Inspections', id: 'inspections' as Tab, icon: '📋' },
+    { name: 'Activity Logs', id: 'activity-logs' as Tab, icon: '📝' },
   ];
 
   // Fetch inspections
@@ -879,58 +880,78 @@ export default function InspectorDashboard() {
 
                         <div>
                           <label className="block text-sm font-medium text-[#1a1a1a] mb-2">
-                            Inspection Findings
+                            Inspection Findings {inspectionToShow.focusAreas && '(Selected Fields Only)'}
                           </label>
                           <div className="space-y-2">
-                            {['Structural Integrity', 'Electrical Systems', 'Plumbing', 'HVAC Systems', 'Roof & Exterior', 'Interior Condition', 'Safety Features', 'Appliances', 'Foundation', 'Windows & Doors'].map((category) => {
-                              const finding = inspectionForm.findings.find(f => f.category === category);
-                              return (
-                                <div key={category} className="flex items-center gap-3 p-2 border border-[#e2e8f0] rounded-lg">
-                                  <div className="flex-1 text-sm text-[#1a1a1a]">{category}</div>
-                                  <select
-                                    value={finding?.status || ''}
-                                    onChange={(e) => {
-                                      const newFindings = [...inspectionForm.findings];
-                                      const index = newFindings.findIndex(f => f.category === category);
-                                      if (e.target.value) {
-                                        if (index >= 0) {
-                                          newFindings[index] = { ...newFindings[index], status: e.target.value as any };
-                                        } else {
-                                          newFindings.push({ category, status: e.target.value as any, notes: '' });
-                                        }
-                                      } else {
-                                        if (index >= 0) {
-                                          newFindings.splice(index, 1);
-                                        }
-                                      }
-                                      setInspectionForm({ ...inspectionForm, findings: newFindings });
-                                    }}
-                                    className="px-3 py-1 text-sm border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb] bg-white"
-                                  >
-                                    <option value="">Not Checked</option>
-                                    <option value="pass">Pass</option>
-                                    <option value="fail">Fail</option>
-                                    <option value="needs-attention">Needs Attention</option>
-                                  </select>
-                                  {finding && (
-                                    <input
-                                      type="text"
-                                      value={finding.notes}
+                            {(() => {
+                              // Get all possible categories
+                              const allCategories = ['Structural Integrity', 'Electrical Systems', 'Plumbing', 'HVAC Systems', 'Roof & Exterior', 'Interior Condition', 'Safety Features', 'Appliances', 'Foundation', 'Windows & Doors'];
+                              
+                              // If focusAreas is set, only show selected categories
+                              let categoriesToShow = allCategories;
+                              if (inspectionToShow.focusAreas) {
+                                try {
+                                  const focusAreasArray = typeof inspectionToShow.focusAreas === 'string' 
+                                    ? JSON.parse(inspectionToShow.focusAreas) 
+                                    : inspectionToShow.focusAreas;
+                                  if (Array.isArray(focusAreasArray) && focusAreasArray.length > 0) {
+                                    categoriesToShow = focusAreasArray;
+                                  }
+                                } catch (e) {
+                                  console.error('Error parsing focusAreas:', e);
+                                }
+                              }
+                              
+                              return categoriesToShow.map((category) => {
+                                const finding = inspectionForm.findings.find(f => f.category === category);
+                                return (
+                                  <div key={category} className="flex items-center gap-3 p-2 border border-[#e2e8f0] rounded-lg">
+                                    <div className="flex-1 text-sm text-[#1a1a1a]">{category}</div>
+                                    <select
+                                      value={finding?.status || ''}
                                       onChange={(e) => {
                                         const newFindings = [...inspectionForm.findings];
                                         const index = newFindings.findIndex(f => f.category === category);
-                                        if (index >= 0) {
-                                          newFindings[index] = { ...newFindings[index], notes: e.target.value };
-                                          setInspectionForm({ ...inspectionForm, findings: newFindings });
+                                        if (e.target.value) {
+                                          if (index >= 0) {
+                                            newFindings[index] = { ...newFindings[index], status: e.target.value as any };
+                                          } else {
+                                            newFindings.push({ category, status: e.target.value as any, notes: '' });
+                                          }
+                                        } else {
+                                          if (index >= 0) {
+                                            newFindings.splice(index, 1);
+                                          }
                                         }
+                                        setInspectionForm({ ...inspectionForm, findings: newFindings });
                                       }}
-                                      placeholder="Notes..."
-                                      className="flex-1 px-2 py-1 text-xs border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                                    />
-                                  )}
-                                </div>
-                              );
-                            })}
+                                      className="px-3 py-1 text-sm border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb] bg-white"
+                                    >
+                                      <option value="">Not Checked</option>
+                                      <option value="pass">Pass</option>
+                                      <option value="fail">Fail</option>
+                                      <option value="needs-attention">Needs Attention</option>
+                                    </select>
+                                    {finding && (
+                                      <input
+                                        type="text"
+                                        value={finding.notes}
+                                        onChange={(e) => {
+                                          const newFindings = [...inspectionForm.findings];
+                                          const index = newFindings.findIndex(f => f.category === category);
+                                          if (index >= 0) {
+                                            newFindings[index] = { ...newFindings[index], notes: e.target.value };
+                                            setInspectionForm({ ...inspectionForm, findings: newFindings });
+                                          }
+                                        }}
+                                        placeholder="Notes..."
+                                        className="flex-1 px-2 py-1 text-xs border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              });
+                            })()}
                           </div>
                         </div>
 
@@ -1046,36 +1067,7 @@ export default function InspectorDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      {/* Top Navigation Bar */}
-      <nav className="bg-white border-b border-[#e2e8f0] sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-14">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="text-[#2563eb] hover:text-[#1e40af] text-sm font-medium transition-colors">
-                Home
-              </Link>
-              <Link href="/properties" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
-                Browse Properties
-              </Link>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-[#64748b]">{inspectorInfo.name}</span>
-              <button
-                onClick={() => {
-                  localStorage.removeItem('user');
-                  window.location.href = '/login';
-                }}
-                className="text-sm text-[#64748b] hover:text-[#1a1a1a] transition-colors"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <div className="flex flex-1">
+    <div className="min-h-screen bg-[#f8fafc] flex">
       {/* Sidebar */}
       <aside
         className={`bg-[#0f172a] text-white transition-all duration-300 ${
@@ -1147,21 +1139,38 @@ export default function InspectorDashboard() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col">
-        {/* Top Bar */}
-        <header className="bg-white border-b border-[#e2e8f0] px-6 py-4">
+        {/* Top Navigation Bar */}
+        <header className="bg-white border-b border-[#e2e8f0] px-6 py-4 sticky top-0 z-40">
           <div className="flex items-center justify-between">
-            <div>
+            <div className="flex items-center gap-6">
               <h2 className="text-lg font-semibold text-[#1a1a1a]">
-                {activeTab === 'dashboard' ? 'Dashboard' : 'Inspections'}
+                {activeTab === 'dashboard' ? 'Dashboard' : activeTab === 'inspections' ? 'Inspections' : activeTab === 'activity-logs' ? 'Activity Logs' : 'Dashboard'}
               </h2>
+              <div className="h-6 w-px bg-[#e2e8f0]"></div>
+              <div className="flex items-center gap-4">
+                <Link href="/" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
+                  Home
+                </Link>
+                <Link href="/properties" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
+                  Browse Properties
+                </Link>
+              </div>
             </div>
             <div className="flex items-center gap-4">
               <div className="text-sm text-[#64748b]">
                 {inspectorInfo.agency}
               </div>
-              <div className="w-10 h-10 bg-[#eff6ff] rounded-full flex items-center justify-center">
-                <span className="text-lg">👤</span>
-              </div>
+              <div className="h-6 w-px bg-[#e2e8f0]"></div>
+              <div className="text-sm text-[#64748b]">{inspectorInfo.name}</div>
+              <button
+                onClick={() => {
+                  localStorage.removeItem('user');
+                  window.location.href = '/login';
+                }}
+                className="text-sm text-[#64748b] hover:text-[#1a1a1a] transition-colors"
+              >
+                Sign Out
+              </button>
             </div>
           </div>
         </header>

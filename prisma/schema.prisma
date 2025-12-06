@@ -357,6 +357,7 @@ model Inspection {
   status          InspectionStatus   @default(PENDING)
   notes           String?
   findings        String?
+  focusAreas      String?  // JSON array of selected focus areas
   reportUrl       String?
   images          String[]
   completedDate   DateTime?

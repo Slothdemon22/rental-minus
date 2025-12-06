@@ -142,11 +142,22 @@ export async function PUT(
       );
     }
 
-    // Update property (managers can update description, status, parking, petFriendly)
+    // Update property (managers can update all property fields)
     const updatedProperty = await prisma.property.update({
       where: { id },
       data: {
+        title: body.title !== undefined ? body.title : existingProperty.title,
         description: body.description !== undefined ? body.description : existingProperty.description,
+        address: body.address !== undefined ? body.address : existingProperty.address,
+        city: body.city !== undefined ? body.city : existingProperty.city,
+        state: body.state !== undefined ? body.state : existingProperty.state,
+        zipCode: body.zipCode !== undefined ? body.zipCode : existingProperty.zipCode,
+        price: body.price !== undefined ? parseFloat(body.price) : existingProperty.price,
+        bedrooms: body.bedrooms !== undefined ? parseInt(body.bedrooms) : existingProperty.bedrooms,
+        bathrooms: body.bathrooms !== undefined ? parseFloat(body.bathrooms) : existingProperty.bathrooms,
+        squareFeet: body.squareFeet !== undefined && body.squareFeet !== '' ? parseInt(body.squareFeet) : existingProperty.squareFeet,
+        propertyType: body.propertyType !== undefined ? body.propertyType : existingProperty.propertyType,
+        yearBuilt: body.yearBuilt !== undefined && body.yearBuilt !== '' ? parseInt(body.yearBuilt) : existingProperty.yearBuilt,
         status: body.status || existingProperty.status,
         parking: body.parking !== undefined ? body.parking : existingProperty.parking,
         petFriendly: body.petFriendly !== undefined ? body.petFriendly : existingProperty.petFriendly,
@@ -194,4 +205,5 @@ export async function PUT(
     );
   }
 }
+
 

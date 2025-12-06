@@ -230,6 +230,47 @@ export default function AgencyDashboard() {
     }
   };
 
+  const handleRoleChange = async (userId: string, newRole: string) => {
+    try {
+      const response = await fetch(`/api/agency/users/${userId}/role`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ role: newRole.toUpperCase() }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        // Refresh users list
+        if (agencyId) {
+          fetchUsers(agencyId);
+        }
+        // Log activity
+        try {
+          await fetch(`/api/activities`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'role_changed',
+              description: `User role changed to ${newRole}`,
+              userId: userId,
+              agencyId: agencyId,
+            }),
+          });
+        } catch (logError) {
+          console.error('Error logging activity:', logError);
+        }
+      } else {
+        alert(data.error || 'Failed to change role');
+      }
+    } catch (error) {
+      console.error('Error changing role:', error);
+      alert('Failed to change role');
+    }
+  };
+
   // Create Role Form State
   const [roleFormData, setRoleFormData] = useState({
     name: '',
@@ -275,6 +316,7 @@ export default function AgencyDashboard() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
 
+  // Sidebar navigation items - ensure no duplicates
   const navItems = [
     { name: 'Dashboard', id: 'dashboard' as Tab, icon: '📊' },
     { name: 'Properties', id: 'properties' as Tab, icon: '🏠' },
@@ -284,7 +326,10 @@ export default function AgencyDashboard() {
     { name: 'Activity Logs', id: 'activity-logs' as Tab, icon: '📝' },
     { name: 'Applications', id: 'applications' as Tab, icon: '📋' },
     { name: 'Settings', id: 'settings' as Tab, icon: '⚙️' },
-  ];
+  ].filter((item, index, self) => 
+    // Remove duplicates by ID
+    index === self.findIndex((t) => t.id === item.id)
+  );
 
   const handleRoleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -1085,7 +1130,7 @@ export default function AgencyDashboard() {
           </button>
         </div>
 
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6">
           <div className="bg-white p-4 rounded-lg border border-[#e2e8f0]">
             <div className="flex gap-2">
               {(['all', 'AVAILABLE', 'PENDING', 'RENTED', 'INACTIVE'] as const).map((status) => (
@@ -1103,13 +1148,6 @@ export default function AgencyDashboard() {
               ))}
             </div>
           </div>
-          <button
-            onClick={() => setActiveTab('create-property')}
-            className="bg-[#2563eb] text-white px-4 py-2 rounded-lg hover:bg-[#1e40af] transition-colors font-medium flex items-center gap-2"
-          >
-            <span>➕</span>
-            <span>Create Property</span>
-          </button>
         </div>
 
         {loadingProperties ? (
@@ -2092,9 +2130,18 @@ export default function AgencyDashboard() {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <button className="text-[#2563eb] hover:text-[#1e40af] text-sm font-medium">
-                          View
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={user.role}
+                            onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                            className="px-2 py-1 text-xs border border-[#e2e8f0] rounded focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                          >
+                            <option value="owner">Owner</option>
+                            <option value="manager">Manager</option>
+                            <option value="inspector">Inspector</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -2232,34 +2279,6 @@ export default function AgencyDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      {/* Top Navigation Bar */}
-      <nav className="bg-white border-b border-[#e2e8f0] sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-14">
-            <div className="flex items-center gap-4">
-              <Link href="/" className="text-[#2563eb] hover:text-[#1e40af] text-sm font-medium transition-colors">
-                Home
-              </Link>
-              <Link href="/properties" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
-                Browse Properties
-              </Link>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-[#64748b]">{agencyName}</span>
-              <button
-                onClick={() => {
-                  localStorage.removeItem('user');
-                  window.location.href = '/login';
-                }}
-                className="text-sm text-[#64748b] hover:text-[#1a1a1a] transition-colors"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
       <div className="flex flex-1">
       {/* Welcome Popup */}
       {showWelcomePopup && (
@@ -2373,23 +2392,35 @@ export default function AgencyDashboard() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Top Bar */}
-        <header className="bg-white border-b border-[#e2e8f0] px-6 py-4">
+        {/* Top Navigation Bar */}
+        <header className="bg-white border-b border-[#e2e8f0] px-6 py-4 sticky top-0 z-40">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <input
-                type="text"
-                placeholder="Q Search..."
-                className="px-4 py-2 border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:border-transparent text-sm w-64"
-              />
+            <div className="flex items-center gap-6">
+              <h2 className="text-lg font-semibold text-[#1a1a1a]">
+                {activeTab === 'dashboard' ? 'Dashboard' : activeTab === 'properties' ? 'Properties' : activeTab === 'create-property' ? 'Create Property' : activeTab === 'create-roles' ? 'Create Roles' : activeTab === 'users' ? 'Users' : activeTab === 'activity-logs' ? 'Activity Logs' : activeTab === 'applications' ? 'Applications' : 'Settings'}
+              </h2>
+              <div className="h-6 w-px bg-[#e2e8f0]"></div>
+              <div className="flex items-center gap-4">
+                <Link href="/" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
+                  Home
+                </Link>
+                <Link href="/properties" className="text-[#64748b] hover:text-[#2563eb] text-sm font-medium transition-colors">
+                  Browse Properties
+                </Link>
+              </div>
             </div>
             <div className="flex items-center gap-4">
-              <div className="text-sm text-[#64748b]">
-                Agency Admin
-              </div>
-              <div className="w-8 h-8 bg-[#2563eb] rounded-full flex items-center justify-center text-white text-sm font-medium">
-                A
-              </div>
+              <div className="text-sm text-[#64748b]">{agencyName}</div>
+              <div className="h-6 w-px bg-[#e2e8f0]"></div>
+              <button
+                onClick={() => {
+                  localStorage.removeItem('user');
+                  window.location.href = '/login';
+                }}
+                className="text-sm text-[#64748b] hover:text-[#1a1a1a] transition-colors"
+              >
+                Sign Out
+              </button>
             </div>
           </div>
         </header>

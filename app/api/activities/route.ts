@@ -26,6 +26,11 @@ export async function GET(request: NextRequest) {
       where.userId = userId;
     }
 
+    // If no filters are provided, return empty array
+    if (Object.keys(where).length === 0) {
+      return NextResponse.json({ activities: [] }, { status: 200 });
+    }
+
     const activities = await prisma.activityLog.findMany({
       where,
       include: {
@@ -43,25 +48,40 @@ export async function GET(request: NextRequest) {
       take: limit,
     });
 
-    const formattedActivities = activities.map((activity) => ({
-      id: activity.id,
-      type: activity.type,
-      description: activity.description,
-      userId: activity.userId,
-      userName: activity.user?.name || 'System',
-      userEmail: activity.user?.email || '',
-      agencyId: activity.agencyId,
-      managerId: activity.managerId,
-      inspectorId: activity.inspectorId,
-      metadata: activity.metadata ? JSON.parse(activity.metadata) : {},
-      createdAt: activity.createdAt.toISOString(),
-    }));
+    const formattedActivities = activities.map((activity) => {
+      let parsedMetadata = {};
+      if (activity.metadata) {
+        try {
+          parsedMetadata = typeof activity.metadata === 'string' 
+            ? JSON.parse(activity.metadata) 
+            : activity.metadata;
+        } catch (e) {
+          console.error('Error parsing metadata:', e);
+          parsedMetadata = {};
+        }
+      }
+      
+      return {
+        id: activity.id,
+        type: activity.type,
+        description: activity.description,
+        userId: activity.userId,
+        userName: activity.user?.name || 'System',
+        userEmail: activity.user?.email || '',
+        agencyId: activity.agencyId,
+        managerId: activity.managerId,
+        inspectorId: activity.inspectorId,
+        metadata: parsedMetadata,
+        createdAt: activity.createdAt.toISOString(),
+      };
+    });
 
     return NextResponse.json({ activities: formattedActivities }, { status: 200 });
   } catch (error) {
     console.error('Fetch activities error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Internal server error', details: errorMessage },
       { status: 500 }
     );
   }

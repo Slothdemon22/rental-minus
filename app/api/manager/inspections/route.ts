@@ -218,13 +218,14 @@ export async function POST(request: NextRequest) {
         inspectionType,
         priority: validatedPriority,
         notes: notes || null,
-        findings: focusAreas && focusAreas.length > 0
+        findings: (Array.isArray(focusAreas) && focusAreas.length > 0)
           ? JSON.stringify(focusAreas.map((area: string) => ({
               category: area,
               status: 'pending',
               notes: '',
             })))
           : null,
+        focusAreas: (Array.isArray(focusAreas) && focusAreas.length > 0) ? JSON.stringify(focusAreas) : null,
         images: [],
         status: 'PENDING',
       },

@@ -95,8 +95,9 @@ export async function GET(request: NextRequest) {
       agency: inspection.property.agency?.name || '',
       agencyEmail: inspection.property.agency?.email || '',
       notes: inspection.notes || '',
-      findings: inspection.findings || '',
-      images: inspection.images || [],
+          findings: inspection.findings || '',
+          focusAreas: inspection.focusAreas || null,
+          images: inspection.images || [],
       completedDate: inspection.completedDate?.toISOString().split('T')[0] || '',
       completedTime: inspection.completedTime || '',
       reportUrl: null, // Can be added later if needed
