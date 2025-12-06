@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 interface Property {
   id: string;
@@ -16,12 +17,27 @@ interface Property {
   bathrooms: number;
   squareFeet?: number;
   propertyType: string;
-  status: 'AVAILABLE' | 'RENTED' | 'PENDING' | 'INACTIVE';
+  status: 'AVAILABLE' | 'RENTED' | 'PENDING' | 'INACTIVE' | 'INSPECTION_PENDING' | 'MAINTENANCE' | 'RESERVED';
   yearBuilt?: number;
   parking?: string;
   petFriendly: boolean;
   images?: Array<{ id: string; url: string; order: number }>;
+  rentedBy?: {
+    name: string;
+    email: string;
+  } | null;
+  rentedAt?: string;
 }
+
+const PROPERTY_STATUSES = [
+  { value: 'AVAILABLE', label: 'Available for Rent', color: 'bg-green-100 text-green-800 border-green-200' },
+  { value: 'RENTED', label: 'Rented', color: 'bg-blue-100 text-blue-800 border-blue-200' },
+  { value: 'PENDING', label: 'Pending', color: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
+  { value: 'INSPECTION_PENDING', label: 'Inspection Pending', color: 'bg-orange-100 text-orange-800 border-orange-200' },
+  { value: 'MAINTENANCE', label: 'Under Maintenance', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+  { value: 'RESERVED', label: 'Reserved', color: 'bg-pink-100 text-pink-800 border-pink-200' },
+  { value: 'INACTIVE', label: 'Inactive', color: 'bg-gray-100 text-gray-800 border-gray-200' },
+];
 
 interface Inspector {
   id: string;
@@ -138,8 +154,10 @@ export default function ManagerDashboard() {
         
         // Check if user is authorized (must be MANAGER with propertyManager)
         if (user.role !== 'MANAGER' || !user.propertyManager) {
-          alert('You do not have access to this dashboard. Redirecting to home...');
-          window.location.href = '/';
+          toast.error('You do not have access to this dashboard. Redirecting to home...');
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 1500);
           return;
         }
         
@@ -215,8 +233,6 @@ export default function ManagerDashboard() {
     petFriendly: false,
   });
   const [submittingInspection, setSubmittingInspection] = useState(false);
-  const [inspectionError, setInspectionError] = useState('');
-  const [inspectionSuccess, setInspectionSuccess] = useState(false);
   const [inspections, setInspections] = useState<any[]>([]);
   const [loadingInspections, setLoadingInspections] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -384,11 +400,11 @@ export default function ManagerDashboard() {
         setIsEditingProperty(false);
       } else {
         console.error('Error fetching property details:', data.error);
-        alert('Failed to load property details');
+        toast.error('Failed to load property details');
       }
     } catch (error) {
       console.error('Error fetching property details:', error);
-      alert('Failed to load property details');
+      toast.error('Failed to load property details');
     }
   };
 
@@ -404,8 +420,6 @@ export default function ManagerDashboard() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingInspection(true);
-    setInspectionError('');
-    setInspectionSuccess(false);
 
     try {
       const response = await fetch('/api/manager/inspections', {
@@ -425,12 +439,12 @@ export default function ManagerDashboard() {
         data = text ? JSON.parse(text) : {};
       } catch (parseError) {
         console.error('Error parsing response:', parseError);
-        setInspectionError('Invalid response from server');
+        toast.error('Invalid response from server');
         return;
       }
 
       if (response.ok) {
-        setInspectionSuccess(true);
+        toast.success('Inspection created successfully!');
         setInspectionForm({
           propertyId: '',
           inspectorId: '',
@@ -441,17 +455,16 @@ export default function ManagerDashboard() {
           notes: '',
           focusAreas: [],
         });
-        setTimeout(() => setInspectionSuccess(false), 3000);
         // Refresh inspections list if on that tab
         if (activeTab === 'my-inspections') {
           fetchInspections();
         }
       } else {
-        setInspectionError(data.error || 'Failed to create inspection');
+        toast.error(data.error || 'Failed to create inspection');
       }
     } catch (error) {
       console.error('Error creating inspection:', error);
-      setInspectionError('An error occurred while creating the inspection. Please try again.');
+      toast.error('An error occurred while creating the inspection. Please try again.');
     } finally {
       setSubmittingInspection(false);
     }
@@ -476,18 +489,57 @@ export default function ManagerDashboard() {
       const data = await response.json();
 
       if (response.ok) {
-        alert('Property updated successfully!');
+        toast.success('Property updated successfully!');
         setIsEditingProperty(false);
         // Refresh property details
         fetchPropertyDetails(selectedProperty.id);
         // Refresh properties list
         fetchProperties();
       } else {
-        alert(data.error || 'Failed to update property');
+        toast.error(data.error || 'Failed to update property');
       }
     } catch (error) {
       console.error('Error updating property:', error);
-      alert('An error occurred while updating the property');
+      toast.error('An error occurred while updating the property');
+    }
+  };
+
+  // Handle property status change
+  const handleStatusChange = async (propertyId: string, newStatus: string) => {
+    if (!managerInfo.managerId) {
+      toast.error('Manager ID not found');
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/manager/properties/${propertyId}/status?managerId=${managerInfo.managerId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast.success(`Property status changed to ${PROPERTY_STATUSES.find(s => s.value === newStatus)?.label || newStatus}`);
+        // Refresh properties list
+        fetchProperties();
+        // If viewing property details, refresh them too
+        if (selectedProperty && selectedProperty.id === propertyId) {
+          fetchPropertyDetails(propertyId);
+        }
+        // Refresh activities
+        if (managerInfo.managerId) {
+          fetchActivities(managerInfo.managerId);
+        }
+      } else {
+        toast.error(data.error || 'Failed to change property status');
+      }
+    } catch (error) {
+      console.error('Error changing property status:', error);
+      toast.error('An error occurred while changing the property status');
     }
   };
 
@@ -519,18 +571,6 @@ export default function ManagerDashboard() {
             Schedule a property inspection and assign an inspector
           </p>
         </div>
-
-        {inspectionError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-3">
-            <p className="text-red-800 text-sm">{inspectionError}</p>
-          </div>
-        )}
-
-        {inspectionSuccess && (
-          <div className="p-3 bg-green-50 border border-green-200 rounded-lg mb-3">
-            <p className="text-green-800 text-sm">Inspection created successfully!</p>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-[#e2e8f0] p-4 space-y-3">
           {/* Property Selection */}
@@ -1854,43 +1894,51 @@ export default function ManagerDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#e2e8f0]">
-                  {properties.map((property) => (
-                    <tr key={property.id} className="hover:bg-[#f8fafc]">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-[#1a1a1a]">{property.title}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-[#1a1a1a]">{property.address}, {property.city}, {property.state}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-semibold text-[#2563eb]">${property.price}/mo</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-[#64748b]">{property.propertyType}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium border ${
-                          property.status === 'AVAILABLE' 
-                            ? 'bg-green-100 text-green-800 border-green-200'
-                            : property.status === 'RENTED'
-                            ? 'bg-blue-100 text-blue-800 border-blue-200'
-                            : property.status === 'PENDING'
-                            ? 'bg-yellow-100 text-yellow-800 border-yellow-200'
-                            : 'bg-gray-100 text-gray-800 border-gray-200'
-                        }`}>
-                          {property.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <button 
-                          onClick={() => fetchPropertyDetails(property.id)}
-                          className="text-[#2563eb] hover:text-[#1e40af] text-sm font-medium"
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {properties.map((property) => {
+                    const statusInfo = PROPERTY_STATUSES.find(s => s.value === property.status) || PROPERTY_STATUSES[PROPERTY_STATUSES.length - 1];
+                    return (
+                      <tr key={property.id} className="hover:bg-[#f8fafc]">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-[#1a1a1a]">{property.title}</div>
+                          {property.rentedBy && (
+                            <div className="text-xs text-blue-600 mt-1">
+                              Rented by: {property.rentedBy.name}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-[#1a1a1a]">{property.address}, {property.city}, {property.state}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-semibold text-[#2563eb]">${property.price}/mo</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-[#64748b]">{property.propertyType}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <select
+                            value={property.status}
+                            onChange={(e) => handleStatusChange(property.id, e.target.value)}
+                            className={`px-2 py-1 rounded-lg text-xs font-medium border cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#2563eb] ${statusInfo.color}`}
+                          >
+                            {PROPERTY_STATUSES.map((status) => (
+                              <option key={status.value} value={status.value}>
+                                {status.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <button 
+                            onClick={() => fetchPropertyDetails(property.id)}
+                            className="text-[#2563eb] hover:text-[#1e40af] text-sm font-medium"
+                          >
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

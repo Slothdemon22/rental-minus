@@ -2,18 +2,17 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     setLoading(true);
 
     try {
@@ -28,13 +27,14 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || 'Sign in failed');
+        toast.error(data.error || 'Sign in failed');
         setLoading(false);
         return;
       }
 
       // Store user data (in a real app, you'd use a proper auth solution)
       localStorage.setItem('user', JSON.stringify(data.user));
+      toast.success('Signed in successfully!');
       
       // Redirect based on role and relationships
       if (data.user.role === 'ADMIN') {
@@ -50,7 +50,7 @@ export default function LoginPage() {
         if (data.user.agency.status === 'APPROVED') {
           window.location.href = '/agency';
         } else {
-          setError('Your agency registration is still pending approval. Please wait for admin approval.');
+          toast.error('Your agency registration is still pending approval. Please wait for admin approval.');
           setLoading(false);
           return;
         }
@@ -59,7 +59,7 @@ export default function LoginPage() {
         window.location.href = '/properties';
       }
     } catch (err) {
-      setError('An error occurred. Please try again.');
+      toast.error('An error occurred. Please try again.');
       setLoading(false);
     }
   };
@@ -86,11 +86,6 @@ export default function LoginPage() {
 
         {/* Login Card */}
         <div className="bg-white rounded-lg shadow-sm border border-[#e2e8f0] p-8">
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {error}
-            </div>
-          )}
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email Field */}
             <div>

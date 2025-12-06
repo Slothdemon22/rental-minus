@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
+import { toast } from 'sonner';
 
 interface Inspection {
   id: string;
@@ -37,7 +38,7 @@ interface Property {
   bathrooms: number;
   squareFeet?: number;
   propertyType: string;
-  status: 'available' | 'rented' | 'pending' | 'inactive';
+  status: 'available' | 'rented' | 'pending' | 'inactive' | 'inspection_pending' | 'maintenance' | 'reserved';
   images: string[];
   description: string;
   manager: {
@@ -54,6 +55,18 @@ interface Property {
   parking?: string;
   petFriendly: boolean;
   inspections: Inspection[];
+  rentedBy?: {
+    name: string;
+    email: string;
+  } | null;
+  rentedAt?: string;
+}
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
 }
 
 export default function PropertyDetailPage() {
@@ -62,6 +75,66 @@ export default function PropertyDetailPage() {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedInspection, setSelectedInspection] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [renting, setRenting] = useState(false);
+
+  // Load user from localStorage
+  useEffect(() => {
+    const userData = localStorage.getItem('user');
+    if (userData) {
+      try {
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+      }
+    }
+  }, []);
+
+  // Handle rent property
+  const handleRentProperty = async () => {
+    if (!user) {
+      toast.error('Please log in to rent a property');
+      window.location.href = '/login';
+      return;
+    }
+
+    if (!property || property.status.toLowerCase() !== 'available') {
+      toast.error('This property is not available for rent');
+      return;
+    }
+
+    setRenting(true);
+    try {
+      const response = await fetch(`/api/properties/${propertyId}/rent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId: user.id }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast.success('Property rented successfully! 🎉');
+        // Update local property state
+        setProperty({
+          ...property,
+          status: 'rented',
+          rentedBy: { name: user.name, email: user.email },
+          rentedAt: new Date().toISOString(),
+        });
+      } else {
+        toast.error(data.error || 'Failed to rent property');
+      }
+    } catch (error) {
+      console.error('Error renting property:', error);
+      toast.error('An error occurred while renting the property');
+    } finally {
+      setRenting(false);
+    }
+  };
 
   useEffect(() => {
     const fetchProperty = async () => {
@@ -121,18 +194,32 @@ export default function PropertyDetailPage() {
   }
 
   const getStatusBadge = (status: string) => {
-    const styles = {
+    const statusLower = status.toLowerCase();
+    const styles: { [key: string]: string } = {
       available: 'bg-green-100 text-green-800 border-green-200',
       rented: 'bg-blue-100 text-blue-800 border-blue-200',
       pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      inactive: 'bg-gray-100 text-gray-800 border-gray-200',
+      inspection_pending: 'bg-orange-100 text-orange-800 border-orange-200',
+      maintenance: 'bg-purple-100 text-purple-800 border-purple-200',
+      reserved: 'bg-pink-100 text-pink-800 border-pink-200',
+    };
+    const labels: { [key: string]: string } = {
+      available: 'Available',
+      rented: 'Rented',
+      pending: 'Pending',
+      inactive: 'Inactive',
+      inspection_pending: 'Inspection Pending',
+      maintenance: 'Under Maintenance',
+      reserved: 'Reserved',
     };
     return (
       <span
         className={`px-3 py-1 rounded-full text-sm font-medium border ${
-          styles[status as keyof typeof styles]
+          styles[statusLower] || styles.inactive
         }`}
       >
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+        {labels[statusLower] || status}
       </span>
     );
   };
@@ -430,37 +517,102 @@ export default function PropertyDetailPage() {
 
           {/* Sidebar */}
           <div className="lg:col-span-1">
-            {/* Contact Card */}
+            {/* Rent Card */}
             <div className="bg-white rounded-lg border border-[#e2e8f0] p-6 mb-6 sticky top-24">
-              <h3 className="text-lg font-semibold text-[#1a1a1a] mb-4">Property Manager</h3>
-              {property.manager ? (
-                <div className="space-y-3 mb-6">
-                  <div>
-                    <div className="text-sm text-[#64748b] mb-1">Name</div>
-                    <div className="text-[#1a1a1a] font-medium">{property.manager.name}</div>
+              {/* Rental Status */}
+              {property.status.toLowerCase() === 'available' ? (
+                <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                    <span className="text-green-700 font-semibold">Available for Rent</span>
                   </div>
-                  <div>
-                    <div className="text-sm text-[#64748b] mb-1">Email</div>
-                    <a href={`mailto:${property.manager.email}`} className="text-[#2563eb] hover:text-[#1e40af]">
-                      {property.manager.email}
-                    </a>
+                  <div className="text-3xl font-bold text-[#2563eb] mb-1">
+                    ${property.price.toLocaleString()}<span className="text-base font-normal text-[#64748b]">/mo</span>
                   </div>
-                  <div>
-                    <div className="text-sm text-[#64748b] mb-1">Phone</div>
-                    <a href={`tel:${property.manager.phone}`} className="text-[#2563eb] hover:text-[#1e40af]">
-                      {property.manager.phone}
-                    </a>
+                  <button 
+                    onClick={handleRentProperty}
+                    disabled={renting}
+                    className="w-full bg-[#2563eb] text-white py-3 px-4 rounded-lg hover:bg-[#1e40af] transition-colors font-medium mt-4 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {renting ? (
+                      <>
+                        <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        🏠 Rent Now
+                      </>
+                    )}
+                  </button>
+                  {!user && (
+                    <p className="text-xs text-[#64748b] text-center mt-2">
+                      <Link href="/login" className="text-[#2563eb] hover:underline">Log in</Link> to rent this property
+                    </p>
+                  )}
+                </div>
+              ) : property.status.toLowerCase() === 'rented' ? (
+                <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                    <span className="text-blue-700 font-semibold">Currently Rented</span>
+                  </div>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p className="text-sm text-blue-800">
+                      This property is currently rented and not available.
+                    </p>
+                    {property.rentedBy && (
+                      <p className="text-xs text-blue-600 mt-2">
+                        Rented by: {property.rentedBy.name}
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div className="mb-6 text-sm text-[#64748b]">No property manager assigned</div>
+                <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                    <span className="text-yellow-700 font-semibold capitalize">{property.status.replace('_', ' ')}</span>
+                  </div>
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <p className="text-sm text-yellow-800">
+                      This property is not available for rent at the moment.
+                    </p>
+                  </div>
+                </div>
               )}
-              <button className="w-full bg-[#2563eb] text-white py-3 px-4 rounded-lg hover:bg-[#1e40af] transition-colors font-medium mb-3">
-                Apply for Property
-              </button>
-              <button className="w-full border border-[#e2e8f0] text-[#1a1a1a] py-3 px-4 rounded-lg hover:bg-[#f8fafc] transition-colors font-medium">
-                Contact Manager
-              </button>
+
+              <div className="border-t border-[#e2e8f0] pt-6">
+                <h3 className="text-lg font-semibold text-[#1a1a1a] mb-4">Property Manager</h3>
+                {property.manager ? (
+                  <div className="space-y-3 mb-6">
+                    <div>
+                      <div className="text-sm text-[#64748b] mb-1">Name</div>
+                      <div className="text-[#1a1a1a] font-medium">{property.manager.name}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-[#64748b] mb-1">Email</div>
+                      <a href={`mailto:${property.manager.email}`} className="text-[#2563eb] hover:text-[#1e40af]">
+                        {property.manager.email}
+                      </a>
+                    </div>
+                    <div>
+                      <div className="text-sm text-[#64748b] mb-1">Phone</div>
+                      <a href={`tel:${property.manager.phone}`} className="text-[#2563eb] hover:text-[#1e40af]">
+                        {property.manager.phone}
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mb-6 text-sm text-[#64748b]">No property manager assigned</div>
+                )}
+                <button className="w-full border border-[#e2e8f0] text-[#1a1a1a] py-3 px-4 rounded-lg hover:bg-[#f8fafc] transition-colors font-medium">
+                  Contact Manager
+                </button>
+              </div>
             </div>
 
             {/* Quick Info */}

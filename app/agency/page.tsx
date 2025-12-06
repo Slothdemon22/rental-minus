@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -90,14 +91,18 @@ export default function AgencyDashboard() {
         const user = JSON.parse(userData);
         // Check if user is authorized (must be OWNER with APPROVED agency)
         if (user.role !== 'OWNER' || !user.agency) {
-          alert('You do not have access to this dashboard. Redirecting to home...');
-          window.location.href = '/';
+          toast.error('You do not have access to this dashboard. Redirecting to home...');
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 1500);
           return;
         }
         
         if (user.agency.status !== 'APPROVED') {
-          alert('Your agency is not approved yet. Please wait for admin approval.');
-          window.location.href = '/';
+          toast.error('Your agency is not approved yet. Please wait for admin approval.');
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 1500);
           return;
         }
         
@@ -243,6 +248,7 @@ export default function AgencyDashboard() {
       const data = await response.json();
 
       if (response.ok) {
+        toast.success(`User role changed to ${newRole}`);
         // Refresh users list
         if (agencyId) {
           fetchUsers(agencyId);
@@ -263,11 +269,11 @@ export default function AgencyDashboard() {
           console.error('Error logging activity:', logError);
         }
       } else {
-        alert(data.error || 'Failed to change role');
+        toast.error(data.error || 'Failed to change role');
       }
     } catch (error) {
       console.error('Error changing role:', error);
-      alert('Failed to change role');
+      toast.error('Failed to change role');
     }
   };
 
@@ -281,8 +287,6 @@ export default function AgencyDashboard() {
     certifications: [] as string[],
   });
   const [roleFormLoading, setRoleFormLoading] = useState(false);
-  const [roleFormError, setRoleFormError] = useState('');
-  const [roleFormSuccess, setRoleFormSuccess] = useState(false);
 
   // Property Form State
   const [propertyForm, setPropertyForm] = useState({
@@ -307,8 +311,6 @@ export default function AgencyDashboard() {
   const [thumbnailFile, setThumbnailFile] = useState<File[]>([]);
   const [detailFiles, setDetailFiles] = useState<File[]>([]);
   const [propertyFormLoading, setPropertyFormLoading] = useState(false);
-  const [propertyFormError, setPropertyFormError] = useState('');
-  const [propertyFormSuccess, setPropertyFormSuccess] = useState(false);
 
   // AI Assistant state
   const [aiAssistantExpanded, setAiAssistantExpanded] = useState(false);
@@ -341,21 +343,19 @@ export default function AgencyDashboard() {
 
   const handleRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setRoleFormError('');
-    setRoleFormSuccess(false);
     setRoleFormLoading(true);
 
     try {
       const userData = localStorage.getItem('user');
       if (!userData) {
-        setRoleFormError('User session not found. Please log in again.');
+        toast.error('User session not found. Please log in again.');
         setRoleFormLoading(false);
         return;
       }
 
       const user = JSON.parse(userData);
       if (!user.agency || !user.agency.id) {
-        setRoleFormError('Agency information not found.');
+        toast.error('Agency information not found.');
         setRoleFormLoading(false);
         return;
       }
@@ -374,12 +374,12 @@ export default function AgencyDashboard() {
       const data = await response.json();
 
       if (!response.ok) {
-        setRoleFormError(data.error || 'Failed to create role');
+        toast.error(data.error || 'Failed to create role');
         setRoleFormLoading(false);
         return;
       }
 
-      setRoleFormSuccess(true);
+      toast.success('Team member created successfully! Login credentials sent via email.');
       setRoleFormData({
         name: '',
         email: '',
@@ -388,13 +388,8 @@ export default function AgencyDashboard() {
         specialization: '',
         certifications: [],
       });
-
-      // Reset success message after 3 seconds
-      setTimeout(() => {
-        setRoleFormSuccess(false);
-      }, 3000);
     } catch (err) {
-      setRoleFormError('An error occurred. Please try again.');
+      toast.error('An error occurred. Please try again.');
     } finally {
       setRoleFormLoading(false);
     }
@@ -472,20 +467,18 @@ export default function AgencyDashboard() {
 
   const handlePropertySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPropertyFormError('');
-    setPropertyFormSuccess(false);
     setPropertyFormLoading(true);
 
     try {
       if (!agencyId) {
-        setPropertyFormError('Agency information not found.');
+        toast.error('Agency information not found.');
         setPropertyFormLoading(false);
         return;
       }
 
       // Validate property manager is selected
       if (!propertyForm.managerId || propertyForm.managerId.trim() === '') {
-        setPropertyFormError('Please select a property manager.');
+        toast.error('Please select a property manager.');
         setPropertyFormLoading(false);
         return;
       }
@@ -596,7 +589,7 @@ export default function AgencyDashboard() {
 
       if (!response.ok) {
         console.error('❌ Property creation failed:', data.error);
-        setPropertyFormError(data.error || 'Failed to create property');
+        toast.error(data.error || 'Failed to create property');
         setPropertyFormLoading(false);
         return;
       }
@@ -607,7 +600,7 @@ export default function AgencyDashboard() {
       console.log('   Images saved:', data.property?.images?.length || 0);
       console.log('=== PROPERTY CREATION SUCCESS ===');
       
-      setPropertyFormSuccess(true);
+      toast.success('Property created successfully!');
       setPropertyForm({
         title: '',
         description: '',
@@ -638,7 +631,7 @@ export default function AgencyDashboard() {
       }, 1500);
     } catch (err) {
       console.error('Property creation error:', err);
-      setPropertyFormError('An error occurred. Please try again.');
+      toast.error('An error occurred. Please try again.');
     } finally {
       setPropertyFormLoading(false);
     }
@@ -1238,18 +1231,6 @@ export default function AgencyDashboard() {
           </p>
         </div>
 
-        {propertyFormError && (
-          <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-            <p className="text-destructive text-sm">{propertyFormError}</p>
-          </div>
-        )}
-
-        {propertyFormSuccess && (
-          <div className="p-3 bg-green-50 border border-green-200 rounded-md">
-            <p className="text-green-800 text-sm">Property created successfully!</p>
-          </div>
-        )}
-
         <form onSubmit={handlePropertySubmit} className="space-y-4">
           {/* Basic Information */}
           <Card>
@@ -1787,26 +1768,6 @@ export default function AgencyDashboard() {
             Add team members to your agency. They will receive login credentials via email.
           </p>
         </div>
-
-        {roleFormError && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-start gap-3">
-            <svg className="w-5 h-5 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-            </svg>
-            <div>{roleFormError}</div>
-          </div>
-        )}
-
-        {roleFormSuccess && (
-          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm flex items-start gap-3">
-            <svg className="w-5 h-5 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-            </svg>
-            <div>
-              <strong>Success!</strong> Role created successfully. The user will receive login credentials via email.
-            </div>
-          </div>
-        )}
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Role Information Card */}

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 export default function SignupPage() {
   const [userType, setUserType] = useState<'user' | 'agency'>('user');
@@ -22,17 +23,15 @@ export default function SignupPage() {
     website: '',
     contactPerson: '',
   });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
 
     if (userType === 'agency') {
       // Agency signup - no password needed, will be generated on approval
       if (!formData.agencyName || !formData.email || !formData.phone || !formData.licenseNumber) {
-        setError('Please fill in all required agency fields');
+        toast.error('Please fill in all required agency fields');
         return;
       }
 
@@ -62,16 +61,18 @@ export default function SignupPage() {
         const data = await response.json();
 
         if (!response.ok) {
-          setError(data.error || 'Agency registration failed');
+          toast.error(data.error || 'Agency registration failed');
           setLoading(false);
           return;
         }
 
         // Show success message
-        alert('Agency registration submitted successfully! Your application is pending admin approval. You will receive an email with your login credentials once approved.');
-        window.location.href = '/login';
+        toast.success('Agency registration submitted successfully! Your application is pending admin approval. You will receive an email with your login credentials once approved.');
+        setTimeout(() => {
+          window.location.href = '/login';
+        }, 2000);
       } catch (err) {
-        setError('An error occurred. Please try again.');
+        toast.error('An error occurred. Please try again.');
         setLoading(false);
       }
       return;
@@ -80,7 +81,7 @@ export default function SignupPage() {
     // User signup
     // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      toast.error('Passwords do not match');
       return;
     }
 
@@ -103,18 +104,19 @@ export default function SignupPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || 'Sign up failed');
+        toast.error(data.error || 'Sign up failed');
         setLoading(false);
         return;
       }
 
       // Store user data
       localStorage.setItem('user', JSON.stringify(data.user));
+      toast.success('Account created successfully!');
       
       // Redirect to properties page
       window.location.href = '/properties';
     } catch (err) {
-      setError('An error occurred. Please try again.');
+      toast.error('An error occurred. Please try again.');
       setLoading(false);
     }
   };
@@ -162,11 +164,6 @@ export default function SignupPage() {
 
         {/* Signup Card */}
         <div className="bg-white rounded-lg shadow-sm border border-[#e2e8f0] p-8">
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {error}
-            </div>
-          )}
           {/* User Type Selection */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-[#1a1a1a] mb-3">

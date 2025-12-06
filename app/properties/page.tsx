@@ -83,19 +83,31 @@ export default function PropertiesPage() {
 
   const getStatusBadge = (status: string) => {
     const statusLower = status.toLowerCase();
-    const styles = {
+    const styles: { [key: string]: string } = {
       available: 'bg-green-100 text-green-800 border-green-200',
       rented: 'bg-blue-100 text-blue-800 border-blue-200',
       pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
       inactive: 'bg-gray-100 text-gray-800 border-gray-200',
+      inspection_pending: 'bg-orange-100 text-orange-800 border-orange-200',
+      maintenance: 'bg-purple-100 text-purple-800 border-purple-200',
+      reserved: 'bg-pink-100 text-pink-800 border-pink-200',
+    };
+    const labels: { [key: string]: string } = {
+      available: '✓ Available',
+      rented: '🔒 Rented',
+      pending: '⏳ Pending',
+      inactive: 'Inactive',
+      inspection_pending: '🔍 Inspection',
+      maintenance: '🔧 Maintenance',
+      reserved: '📌 Reserved',
     };
     return (
       <span
         className={`px-2 py-1 rounded-full text-xs font-medium border ${
-          styles[statusLower as keyof typeof styles] || styles.inactive
+          styles[statusLower] || styles.inactive
         }`}
       >
-        {statusLower.charAt(0).toUpperCase() + statusLower.slice(1)}
+        {labels[statusLower] || status}
       </span>
     );
   };
@@ -136,9 +148,11 @@ export default function PropertiesPage() {
                 className="w-full px-4 py-2 border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:border-transparent text-sm"
               >
                 <option value="all">All Status</option>
-                <option value="AVAILABLE">Available</option>
-                <option value="RENTED">Rented</option>
+                <option value="AVAILABLE">Available for Rent</option>
+                <option value="RENTED">Currently Rented</option>
                 <option value="PENDING">Pending</option>
+                <option value="INSPECTION_PENDING">Inspection Pending</option>
+                <option value="MAINTENANCE">Under Maintenance</option>
               </select>
             </div>
 

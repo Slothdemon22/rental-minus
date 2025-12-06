@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 
 interface Inspection {
   id: string;
@@ -289,12 +290,12 @@ export default function InspectorDashboard() {
   // Handle inspection submission
   const handleSubmitInspection = async () => {
     if (!selectedInspection || !inspectorInfo.inspectorId) {
-      alert('Please select an inspection and ensure you are logged in.');
+      toast.error('Please select an inspection and ensure you are logged in.');
       return;
     }
 
     if (!inspectionForm.notes || !inspectionForm.completedDate || !inspectionForm.completedTime) {
-      alert('Please fill in all required fields (Notes, Completion Date, and Completion Time).');
+      toast.error('Please fill in all required fields (Notes, Completion Date, and Completion Time).');
       return;
     }
 
@@ -332,7 +333,7 @@ export default function InspectorDashboard() {
       });
 
       if (response.ok) {
-        alert('Inspection submitted successfully! The property manager has been notified.');
+        toast.success('Inspection submitted successfully! The property manager has been notified.');
         setShowSubmitForm(false);
         setInspectionForm({
           notes: '',
@@ -349,11 +350,11 @@ export default function InspectorDashboard() {
         setSelectedInspection(null);
       } else {
         console.error('Inspection submission failed:', data);
-        alert(data.error || 'Failed to submit inspection. Please try again.');
+        toast.error(data.error || 'Failed to submit inspection. Please try again.');
       }
     } catch (error) {
       console.error('Error submitting inspection:', error);
-      alert('An error occurred while submitting the inspection. Please check the console for details.');
+      toast.error('An error occurred while submitting the inspection.');
     } finally {
       setSubmittingInspection(false);
     }

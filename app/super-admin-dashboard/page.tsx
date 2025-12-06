@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 
 // Types
 interface Agency {
@@ -135,15 +136,15 @@ export default function AdminDashboard() {
       const data = await response.json();
       
       if (response.ok) {
-        alert('Agency approved successfully! Credentials have been sent via email.');
+        toast.success('Agency approved successfully! Credentials have been sent via email.');
         fetchAgencies(); // Refresh list
         setShowDescription(false);
       } else {
-        alert(data.error || 'Failed to approve agency');
+        toast.error(data.error || 'Failed to approve agency');
       }
     } catch (error) {
       console.error('Error approving agency:', error);
-      alert('An error occurred while approving the agency');
+      toast.error('An error occurred while approving the agency');
     }
   };
 
@@ -163,15 +164,15 @@ export default function AdminDashboard() {
       const data = await response.json();
       
       if (response.ok) {
-        alert('Agency rejected successfully');
+        toast.success('Agency rejected successfully');
         fetchAgencies(); // Refresh list
         setShowDescription(false);
       } else {
-        alert(data.error || 'Failed to reject agency');
+        toast.error(data.error || 'Failed to reject agency');
       }
     } catch (error) {
       console.error('Error rejecting agency:', error);
-      alert('An error occurred while rejecting the agency');
+      toast.error('An error occurred while rejecting the agency');
     }
   };
 
