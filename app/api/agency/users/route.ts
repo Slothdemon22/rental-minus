@@ -1,17 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-interface AgencyUser {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  role: string;
-  status: string;
-  createdAt: string;
-  propertiesAssigned: number;
-}
-
 // GET - Fetch all users for an agency
 export async function GET(request: NextRequest) {
   try {
@@ -103,7 +92,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Combine all users
-    const users: AgencyUser[] = [];
+    const users = [];
     
     // Add agency owners and admins
     agencyOwners.forEach((owner) => {

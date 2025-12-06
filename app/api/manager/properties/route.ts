@@ -41,13 +41,6 @@ export async function GET(request: NextRequest) {
           },
         },
         units: true,
-        rentedBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
       },
       orderBy: {
         createdAt: 'desc',

@@ -192,7 +192,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Log activity
-    if (createdProperty && createdProperty.agency?.user?.id) {
+    if (createdProperty.agency?.user?.id) {
       await prisma.activityLog.create({
         data: {
           type: 'property_created',

@@ -1,19 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-interface Activity {
-  id: string;
-  type: string;
-  description: string;
-  user: string;
-  timestamp: string;
-  status: string;
-}
-
 export async function GET(request: NextRequest) {
   try {
     // Fetch recent activities from various sources
-    const activities: Activity[] = [];
+    const activities = [];
 
     // Recent agency signups
     const recentAgencies = await prisma.agency.findMany({

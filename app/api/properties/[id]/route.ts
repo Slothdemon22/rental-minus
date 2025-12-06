@@ -44,13 +44,6 @@ export async function GET(
             email: true,
           },
         },
-        rentedBy: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
         inspections: {
           include: {
             inspector: {
@@ -130,13 +123,6 @@ export async function GET(
             email: property.agency.email,
           }
         : null,
-      rentedBy: property.rentedBy
-        ? {
-            name: property.rentedBy.name,
-            email: property.rentedBy.email,
-          }
-        : null,
-      rentedAt: property.rentedAt?.toISOString() || null,
       createdAt: property.createdAt.toISOString().split('T')[0],
       inspections: property.inspections.map((inspection) => {
         // Parse findings if it's a JSON string, otherwise use empty array
