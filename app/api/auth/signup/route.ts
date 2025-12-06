@@ -1,6 +1,15 @@
+/**
+ * POST /api/auth/signup - User registration endpoint
+ * 
+ * Refactored to use UserService for clean separation of concerns
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import bcrypt from 'bcryptjs';
+import { UserService } from '@/lib/services';
+
+// Instantiate service with dependency injection
+const userService = new UserService(prisma);
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,53 +31,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    // Use service to create user
+    const result = await userService.createUser({
+      name,
+      email,
+      password,
+      phone,
     });
 
-    if (existingUser) {
+    if (!result.success) {
       return NextResponse.json(
-        { error: 'User with this email already exists' },
+        { error: result.error },
         { status: 400 }
       );
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        phone: phone || null,
-        role: 'TENANT',
-        status: 'ACTIVE',
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        status: true,
-        createdAt: true,
-      },
-    });
-
-    // Create tenant record
-    await prisma.tenant.create({
-      data: {
-        userId: user.id,
-      },
-    });
-
     return NextResponse.json(
       {
         message: 'User created successfully',
-        user,
+        user: result.data,
       },
       { status: 201 }
     );
@@ -80,5 +61,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-
-

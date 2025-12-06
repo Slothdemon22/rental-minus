@@ -1,8 +1,17 @@
+/**
+ * POST /api/properties/[id]/rent - Property rental endpoint
+ * 
+ * Refactored to use PropertyService and ActivityService
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { logActivity } from '@/lib/activity-logger';
+import { PropertyService, ActivityService } from '@/lib/services';
 
-// POST /api/properties/[id]/rent - Rent a property
+// Instantiate services with dependency injection
+const propertyService = new PropertyService(prisma);
+const activityService = new ActivityService(prisma);
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -19,94 +28,46 @@ export async function POST(
       );
     }
 
-    // Check if user exists
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
+    // Use service to rent property
+    const result = await propertyService.rent({
+      propertyId: id,
+      userId,
     });
 
-    if (!user) {
+    if (!result.success) {
+      const status = result.error?.includes('not found') ? 404 : 400;
       return NextResponse.json(
-        { error: 'User not found. Please log in again.' },
-        { status: 404 }
+        { error: result.error },
+        { status }
       );
     }
 
-    // Get the property with manager info
-    const property = await prisma.property.findUnique({
-      where: { id },
-      include: {
-        manager: {
-          include: {
-            user: true,
-            agency: true,
-          },
-        },
-        agency: true,
-      },
-    });
+    const { property, rentedBy } = result.data;
 
-    if (!property) {
-      return NextResponse.json(
-        { error: 'Property not found' },
-        { status: 404 }
-      );
-    }
-
-    // Check if property is available for rent
-    if (property.status !== 'AVAILABLE') {
-      return NextResponse.json(
-        { error: `This property is not available for rent. Current status: ${property.status}` },
-        { status: 400 }
-      );
-    }
-
-    // Rent the property
-    const updatedProperty = await prisma.property.update({
-      where: { id },
-      data: {
-        status: 'RENTED',
-        rentedById: userId,
-        rentedAt: new Date(),
-      },
-      include: {
-        manager: {
-          include: {
-            user: true,
-          },
-        },
-        agency: true,
-        rentedBy: true,
-      },
-    });
-
-    // Log activity for the agency
-    await logActivity({
-      type: 'property_rented',
-      description: `Property "${property.title}" was rented by ${user.name} (${user.email})`,
-      userId: userId,
-      agencyId: property.ownerId,
-      managerId: property.managerId || undefined,
-      metadata: JSON.stringify({
+    // Log activity for the rental
+    await activityService.logPropertyActivity(
+      'property_rented',
+      `Property "${property.title}" was rented by ${rentedBy.name} (${rentedBy.email})`,
+      {
         propertyId: property.id,
         propertyTitle: property.title,
-        rentedByName: user.name,
-        rentedByEmail: user.email,
-        price: property.price,
-      }),
-    });
+        userId: userId,
+        agencyId: property.ownerId,
+        managerId: property.managerId || undefined,
+      }
+    );
 
     return NextResponse.json({
       success: true,
       message: 'Property rented successfully!',
       property: {
-        id: updatedProperty.id,
-        title: updatedProperty.title,
-        status: updatedProperty.status,
-        rentedBy: updatedProperty.rentedBy ? {
-          name: updatedProperty.rentedBy.name,
-          email: updatedProperty.rentedBy.email,
-        } : null,
-        rentedAt: updatedProperty.rentedAt,
+        id: property.id,
+        title: property.title,
+        status: property.status,
+        rentedBy: property.rentedBy
+          ? { name: property.rentedBy.name, email: property.rentedBy.email }
+          : null,
+        rentedAt: property.rentedAt,
       },
     });
   } catch (error) {
@@ -117,4 +78,3 @@ export async function POST(
     );
   }
 }
-
