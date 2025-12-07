@@ -62,6 +62,9 @@ export default function PropertyDetailPage() {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedInspection, setSelectedInspection] = useState<string | null>(null);
+  const [applyingForRent, setApplyingForRent] = useState(false);
+  const [rentError, setRentError] = useState<string | null>(null);
+  const [rentSuccess, setRentSuccess] = useState(false);
 
   useEffect(() => {
     const fetchProperty = async () => {
@@ -95,6 +98,44 @@ export default function PropertyDetailPage() {
       fetchProperty();
     }
   }, [propertyId]);
+
+  const handleApplyForRent = async () => {
+    // Get user from localStorage (assuming auth stores user there)
+    const userStr = localStorage.getItem('user');
+    if (!userStr) {
+      setRentError('Please log in to apply for this property');
+      return;
+    }
+
+    try {
+      const user = JSON.parse(userStr);
+      setApplyingForRent(true);
+      setRentError(null);
+
+      const response = await fetch(`/api/properties/${propertyId}/rent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId: user.id }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setRentSuccess(true);
+        // Update the property status locally
+        setProperty(prev => prev ? { ...prev, status: 'rented' } : null);
+      } else {
+        setRentError(data.error || 'Failed to apply for property');
+      }
+    } catch (error) {
+      console.error('Error applying for rent:', error);
+      setRentError('An error occurred. Please try again.');
+    } finally {
+      setApplyingForRent(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -455,9 +496,35 @@ export default function PropertyDetailPage() {
               ) : (
                 <div className="mb-6 text-sm text-[#64748b]">No property manager assigned</div>
               )}
-              <button className="w-full bg-[#2563eb] text-white py-3 px-4 rounded-lg hover:bg-[#1e40af] transition-colors font-medium mb-3">
-                Apply for Property
-              </button>
+              {rentSuccess ? (
+                <div className="w-full bg-green-100 text-green-800 py-3 px-4 rounded-lg font-medium mb-3 text-center border border-green-200">
+                  ✓ Application Submitted Successfully!
+                </div>
+              ) : (
+                <button 
+                  onClick={handleApplyForRent}
+                  disabled={applyingForRent || property.status !== 'available'}
+                  className={`w-full py-3 px-4 rounded-lg transition-colors font-medium mb-3 ${
+                    property.status !== 'available'
+                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      : applyingForRent
+                      ? 'bg-[#93c5fd] text-white cursor-wait'
+                      : 'bg-[#2563eb] text-white hover:bg-[#1e40af]'
+                  }`}
+                >
+                  {applyingForRent 
+                    ? 'Applying...' 
+                    : property.status !== 'available'
+                    ? 'Property Not Available'
+                    : 'Apply for Property'
+                  }
+                </button>
+              )}
+              {rentError && (
+                <div className="w-full bg-red-100 text-red-800 py-2 px-4 rounded-lg text-sm mb-3 border border-red-200">
+                  {rentError}
+                </div>
+              )}
               <button className="w-full border border-[#e2e8f0] text-[#1a1a1a] py-3 px-4 rounded-lg hover:bg-[#f8fafc] transition-colors font-medium">
                 Contact Manager
               </button>

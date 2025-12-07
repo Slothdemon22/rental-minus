@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { toast } from 'sonner';
 
 // Types
 interface Agency {
@@ -39,8 +42,30 @@ interface Activity {
 type Tab = 'agencies' | 'users' | 'activity' | 'properties' | 'settings';
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('agencies');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [adminUser, setAdminUser] = useState<{ name: string; email: string } | null>(null);
+
+  // Load admin user from localStorage
+  useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      try {
+        const user = JSON.parse(storedUser);
+        setAdminUser({ name: user.name, email: user.email });
+      } catch (e) {
+        console.error('Error parsing user:', e);
+      }
+    }
+  }, []);
+
+  // Handle sign out
+  const handleSignOut = () => {
+    localStorage.removeItem('user');
+    toast.success('Signed out successfully');
+    router.push('/login');
+  };
   
   // Agencies state
   const [agencies, setAgencies] = useState<Agency[]>([]);
@@ -780,7 +805,7 @@ export default function AdminDashboard() {
         <div className="p-6 border-b border-[#1e293b]">
           <div className="flex items-center justify-between">
             <h1 className={`font-semibold text-lg ${!sidebarOpen && 'hidden'}`}>
-              Rental Platform
+              🏠 RentHub
             </h1>
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -802,8 +827,21 @@ export default function AdminDashboard() {
             </button>
           </div>
           <p className={`text-sm text-gray-400 mt-1 ${!sidebarOpen && 'hidden'}`}>
-            Admin Dashboard
+            Super Admin Dashboard
           </p>
+        </div>
+
+        {/* Home Link */}
+        <div className="p-4 border-b border-[#1e293b]">
+          <Link
+            href="/"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:bg-[#1e293b] hover:text-white transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            <span className={!sidebarOpen ? 'hidden' : ''}>Back to Home</span>
+          </Link>
         </div>
 
         {/* Navigation */}
@@ -827,10 +865,29 @@ export default function AdminDashboard() {
           })}
         </nav>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-[#1e293b]">
-          <div className={`text-xs text-gray-400 ${!sidebarOpen && 'hidden'}`}>
-            © 2025 Rental Platform
+        {/* Footer with Sign Out */}
+        <div className="p-4 border-t border-[#1e293b] space-y-3">
+          {/* User Info */}
+          {adminUser && sidebarOpen && (
+            <div className="px-4 py-2">
+              <p className="text-sm font-medium text-white truncate">{adminUser.name}</p>
+              <p className="text-xs text-gray-400 truncate">{adminUser.email}</p>
+            </div>
+          )}
+          
+          {/* Sign Out Button */}
+          <button
+            onClick={handleSignOut}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span className={!sidebarOpen ? 'hidden' : ''}>Sign Out</span>
+          </button>
+          
+          <div className={`text-xs text-gray-400 px-4 ${!sidebarOpen && 'hidden'}`}>
+            © 2025 RentHub
           </div>
         </div>
       </aside>
@@ -843,17 +900,49 @@ export default function AdminDashboard() {
             <div className="flex items-center gap-4">
               <input
                 type="text"
-                placeholder="Q Search..."
+                placeholder="🔍 Search..."
                 className="px-4 py-2 border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:border-transparent text-sm w-64"
               />
             </div>
             <div className="flex items-center gap-4">
-              <div className="text-sm text-[#64748b]">
-                Admin User
+              {/* Home Button */}
+              <Link 
+                href="/"
+                className="flex items-center gap-2 px-3 py-2 text-sm text-[#64748b] hover:text-[#2563eb] hover:bg-[#f8fafc] rounded-lg transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                Home
+              </Link>
+              
+              {/* Divider */}
+              <div className="h-6 w-px bg-[#e2e8f0]"></div>
+              
+              {/* User Info */}
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <div className="text-sm font-medium text-[#1a1a1a]">
+                    {adminUser?.name || 'Admin User'}
+                  </div>
+                  <div className="text-xs text-[#64748b]">Super Admin</div>
+                </div>
+                <div className="w-10 h-10 bg-gradient-to-br from-[#2563eb] to-[#1e40af] rounded-full flex items-center justify-center text-white text-sm font-medium shadow-lg">
+                  {adminUser?.name?.charAt(0).toUpperCase() || 'A'}
+                </div>
               </div>
-              <div className="w-8 h-8 bg-[#2563eb] rounded-full flex items-center justify-center text-white text-sm font-medium">
-                A
-              </div>
+              
+              {/* Sign Out Button */}
+              <button
+                onClick={handleSignOut}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                title="Sign Out"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
             </div>
           </div>
         </header>

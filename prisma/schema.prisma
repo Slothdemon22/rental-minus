@@ -29,6 +29,7 @@ model User {
   payments          Payment[]
   maintenanceRequests MaintenanceRequest[]
   activityLogs      ActivityLog[]
+  rentedProperties  Property[]
 
   @@index([email])
   @@index([role])
@@ -155,6 +156,11 @@ model Property {
   managerId     String?
   manager       PropertyManager? @relation(fields: [managerId], references: [id], onDelete: SetNull)
   
+  // Rental tracking
+  rentedById    String?
+  rentedBy      User?         @relation(fields: [rentedById], references: [id], onDelete: SetNull)
+  rentedAt      DateTime?
+  
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -168,6 +174,7 @@ model Property {
   @@index([ownerId])
   @@index([status])
   @@index([managerId])
+  @@index([rentedById])
 }
 
 enum PropertyStatus {
